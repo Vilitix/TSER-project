@@ -1,0 +1,3 @@
+[submodule "external/tsml-eval"]
+	path = external/tsml-eval
+	url = https://github.com/time-series-machine-learning/tsml-eval.git
