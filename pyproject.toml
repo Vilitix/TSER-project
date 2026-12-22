@@ -10,8 +10,12 @@ requires-python = ">=3.14"
 dependencies = [
     "aeon>=1.5.0",
     "ipykernel>=7.4.0",
+    "nbclient>=0.11.0",
+    "optuna>=5.1.0",
     "scipy>=1.17.1",
+    "tsfresh>=0.22.0",
     "tsml-eval>=0.7.0",
+    "xgboost>=3.5.0",
 ]
 
 [project.scripts]
