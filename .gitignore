@@ -8,3 +8,15 @@ __pycache__/
 .antigravity/
 .claude/
 .vscode/
+
+/output/drcif/run.log
+/output/drcif/run.lock
+/output/drcif/*.tmp
+
+/output/drcif_scaling/*.log
+/output/drcif_scaling/*.npz
+
+/output/drcif_factors/*.log
+/output/drcif_factors/*.tmp
+
+*.csv
