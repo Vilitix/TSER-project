@@ -20,3 +20,6 @@ __pycache__/
 /output/drcif_factors/*.tmp
 
 *.csv
+
+/report/main*
+!/report/main.tex
