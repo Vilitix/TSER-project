@@ -76,12 +76,43 @@ The Introduction section (indicative length : less than 1 page) should detail th
 
 The Method section (indicative length : 1 to 2 pages) should describe the mathematical aspects of the method in a summarized manner. Only the main steps that are useful for understanding should be highlighted. If relevant, some details on implementation can be provided (but only marginally).
 
-\section{Data}
-The Data section (indicative length : 1 page) should provide a deep analysis of the data used for experiment. In particular, we are interested here in your capacity to provide relevant and thoughtful feedbacks on the data and to demonstrate that you master some "data diagnosis" tools that have been dealt with in the lectures/tutorials.
+\section{Données}
+
+\paragraph{Le corpus.} L'archive TSER utilisé dans le papier regroupe 63 jeux (28 univariés, 35 multivariés, 1 à 24 canaux), longueurs 14 à 7500, 649\,533 séries, aucune normalisation. Neuf jeux à valeurs manquantes sont utilisés interpolés (\texttt{\_nmv}) et deux tronqués (\texttt{\_eq}). L'écart-type de la cible va de 0,013 à $3{,}2\times10^{4}$ : un RMSE brut n'est pas comparable entre jeux et le papier utilise donc des comparaison par rang.
+
+\paragraph{Stationnarité et autocorrélation.} Pour chaque série, nous estimons l'autocorrélation normalisée $\gamma'(m)=\gamma(m)/\gamma(0)$ et la part de variance expliquée par une droite, $R^2_{\mathrm{lin}}$ (detrending, séance 4). Repères : bruit blanc ($\gamma'(1)\simeq0$, $R^2_{\mathrm{lin}}\simeq0{,}02$), marche aléatoire ($\gamma'(1)\simeq0{,}8$, $R^2_{\mathrm{lin}}\simeq0{,}45$). La figure~\ref{fig:data}(a) montre que 57 jeux sur 63 ont une médiane de $\gamma'(1)$ supérieure à 0,5, mais la tendance sépare mieux : 20 jeux dépassent $R^2_{\mathrm{lin}}>0{,}25$ et 19 restent sous 0,05. Le périodogramme moyen (par série détendancée, Hann, pas de Welch, séries courtes et beaucoup d'échantillons pour moyenner) reste dominé par les basses fréquences (23 à 35\,\% dans le bin de période $L$) sans pic périodique, et les autocorrélations de la figure~\ref{fig:data}(c) décroissent sans rebond : pas de saisonnalité, mais une dérive lente. Cette structure motive la comparaison : FreshPRINCE résume la fenêtre principalement par des statistiques globales, DrCIF par des statistiques locales sur des intervalles aléatoires (série, différence première, périodogramme) ; l'article place DrCIF légèrement devant, sans différence significative ($p=0{,}44$).
+
+\paragraph{Échelles, points aberrants et interpolation.} Les canaux n'ont pas la même unité : le rapport des écarts-types médians par série va de 6 (\emph{BitcoinSentiment}) à $2{,}9\times10^{6}$ (\emph{CardanoSentiment}), ce qui pénalisent beacoup kNN, Ridge et les CNN. Après detrending, la règle Med-Mad ($\lambda=5$) pointe 0,25 à 0,65\,\% des points des canaux de prix et 1,5 à 7,5\,\% de ceux des volumes : des pics d'activité, non filtrés par l'article. Les versions \texttt{\_nmv} comblent les valeurs manquantes par une rampe linéaire $x_g+k(x_d-x_g)/(m+1)$ : la figure~\ref{fig:data}(d) montre un bloc de 8 points alignés aux décimales non arrondies, impossible pour des mesures à 0,1\,dB. Ces points comptent comme des observations (aucun masque fourni) et créent une pente et une autocorrélation artificielles ; 9 jeux (14\,\% du corpus) sont concernés.
+
+\paragraph{Cibles et découpage.} Les distributions de cible train et test sont compatibles (Kolmogorov-Smirnov, $p$ de 0,09 à 0,99), cohérent avec un découpage aléatoire 70/30. Surtout, la cible est liée à des statistiques élémentaires : Spearman $+0{,}64$/$+0{,}68$ entre $y$ et le prix moyen pour \emph{BitcoinSentiment}, $-0{,}41$/$-0{,}63$ entre $y$ et l'écart-type du volume pour \emph{DailyOilGasPrices} ; corrélations faibles ou instables pour \emph{Covid3Month} et \emph{CardanoSentiment}. La figure~\ref{fig:data}(b) le montre pour Bitcoin : le nuage monte avec le prix moyen et test et entraînement se superposent, avec une forte dispersion ; une régression sur ce seul nombre donne $R^2=0{,}26$ et un RMSE de test de 0,235, contre 0,196 pour DrCIF.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Les cinq jeux retenus : effectifs, longueur $L$ et nombre de canaux $d$, cible (moyenne $\pm$ écart-type sur train et test), persistance $\gamma'(1)$ médiane, tendance $R^2_{\mathrm{lin}}$ médiane et $p$-value du test de Kolmogorov-Smirnov entre les cibles d'entraînement et de test. Les diagnostics $\gamma'(1)$ et $R^2_{\mathrm{lin}}$ portent sur le canal de prix (canal 0) ; pour les jeux multivariés, les canaux de volume sont donnés dans le texte.}
+\label{tab:focus}
+\begin{tabular}{lcccccc}
+\toprule
+Jeu & $n_{\mathrm{tr}}/n_{\mathrm{te}}$ & $L \times d$ & $y$ (moy. $\pm$ é.-t.) & $\gamma'(1)$ & $R^2_{\mathrm{lin}}$ & $p_{\mathrm{KS}}$ \\
+\midrule
+\emph{BitcoinSentiment}           & 232/100 & $24 \times 2$ & $0{,}23 \pm 0{,}24$    & 0,74 & 0,45 & 0,09 \\
+\emph{CardanoSentiment}           & 74/33   & $24 \times 2$ & $0{,}18 \pm 0{,}28$    & 0,73 & 0,39 & 0,21 \\
+\emph{NaturalGasPricesSentiment}  & 65/28   & $20 \times 1$ & $-0{,}30 \pm 0{,}09$   & 0,66 & 0,34 & 0,37 \\
+\emph{DailyOilGasPrices}          & 133/58  & $30 \times 2$ & $4{,}47 \pm 2{,}17$    & 0,78 & 0,39 & 0,90 \\
+\emph{Covid3Month}                & 140/61  & $84 \times 1$ & $0{,}038 \pm 0{,}042$  & 0,31 & 0,19 & 0,99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\linewidth]{data_diagnosis.pdf}
+\caption{Diagnostic des données. (a) Pour chacun des 63 jeux : tendance médiane $R^2_{\mathrm{lin}}$ contre persistance médiane $\gamma'(1)$ (médiane sur les canaux des médianes par série ; barres grises : étendue entre canaux pour les trois jeux retenus multivariés), avec bruit blanc et marche aléatoire simulés comme repères ; les cercles rouges sont les cinq jeux retenus. (b) \emph{BitcoinSentiment} : sentiment contre prix horaire moyen de la fenêtre (entraînement et test). (c) Autocorrélation moyenne $\gamma'(m)$ du canal de prix des cinq jeux retenus. (d) Version \texttt{\_nmv} d'\emph{AcousticContaminationMadrid} : bloc de 8 valeurs manquantes comblé par une rampe linéaire.}
+\label{fig:data}
+\end{figure}
 
 \section{Results}
 The Result section (indicative length : 1 to 2 pages) \textbf{should display numerical simulations on real time series} (even if the original article was focused on images). If you re-used some existing implementations, it is expected that this section develops new experiments that were not present in the original article. Results should be discussed not only based on quantative scores but also on qualitative aspects. In particular (especially if your article focuses on black box methods), please provide some feedbacks whether the method was adapted to 
-the data or not and whether the hypothesis behind the approach you used were validated or not.
 
 
 
