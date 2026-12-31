@@ -1,18 +1,26 @@
 \documentclass[11pt]{article}
 \usepackage{theme}
 \usepackage{shortcuts}
+\newtcolorbox{consigne}{
+  breakable,
+  colback=gray!8,
+  colframe=gray!55,
+  title=consigne,
+  fonttitle=\bfseries
+}
 % Document parameters
 % Document title
 \title{Mini-Project (ML for Time Series) - MVA 2026/2027}
 \author{
 Arthur Saltel
 \email{arthsaltel@gmail.com} \\ % student 1
-Firstname Lastname \email{youremail2@mail.com} % student 2
+Aimine Meddeb \email{aimine28@gmail.com} % student 2
 }
 
 \begin{document}
 \maketitle
 
+\begin{consigne}
 \paragraph{What is expected for these mini-projects?}
 The goal of the exercise is to read (and understand) a research article, implement it (or find an implementation), test it on real data and comment on the results obtained.
 Depending on the articles, the task will not always be the same: some articles are more theoretical or complex, others are in the direct line of the course, etc... It is therefore important to balance the exercise according to the article. For example, if you have reused an existing implementation, it is obvious that you will have to develop in a more detailed way the analysis of the results, the influence of the parameters etc... Do not hesitate to contact us by email if you wish to be guided.
@@ -42,6 +50,7 @@ Two sessions will be available :
   \item Oral presentations: January, 6th and 7th (precise times TBA)
  \end{itemize}
 \end{itemize}
+\end{consigne}
 
 \section{Introduction and contributions}
 
@@ -52,15 +61,16 @@ Les auteurs proposent alors deux façons d'extraire des descripteurs sans utilis
 Pour la reproduction, nous avons gardé les hyperparamètres de l'article. L'objectif est de voir si les mêmes réglages fonctionnent sur des problèmes variés. Un réglage par jeu risquerait de masquer les limites de cette approche générale. Compte tenu du temps de calcul, nous avons retenu cinq jeux pour comparer nos deux implémentations~: \emph{BitcoinSentiment}, \emph{CardanoSentiment}, \emph{NaturalGasPricesSentiment}, \emph{DailyOilGasPrices} et \emph{Covid3Month}. Pour chaque jeu, nous avons comparé la RMSE moyenne de chaque méthode sur les 30 partitions à celle publiée dans l'article.
 
 \paragraph{Répartition du travail et code réutilisé.}
-Aimine s'est chargé de FreshPRINCE et Arthur de DrCIF. Pour bien comprendre les deux méthodes, nous avons chacun commencé par en écrire une version simple. Les deux implémentations utilisent \texttt{aeon} pour lire les données et les arbres de régression de \texttt{scikit-learn} pour construire les forêts. Aimine a réimplémenté la forêt de rotation et utilisé \texttt{tsfresh} pour extraire les descripteurs. Arthur a repris l'extracteur Catch22 d'\texttt{aeon}. Sur \emph{BitcoinSentiment}, il a comparé les temps d'exécution de sa version de DrCIF et de celle d'\texttt{aeon}.
+Aimine s'est chargé de FreshPRINCE et Arthur de DrCIF. Pour bien comprendre les deux méthodes, nous avons chacun commencé par en écrire une version simple. Les deux implémentations utilisent \texttt{aeon} pour lire les données et les arbres de régression de \texttt{scikit-learn} pour construire les forêts. Aimine a réimplémenté la forêt de rotation et utilisé \texttt{tsfresh} pour extraire les descripteurs. Arthur a repris l'extracteur Catch22 d'\texttt{aeon}. Sur \emph{BitcoinSentiment}, il a comparé les temps d'exécution de sa version de DrCIF et de celle d'\texttt{aeon}. Le code réutilisé est \texttt{tsfresh}, Catch22 d'\texttt{aeon}, les arbres de \texttt{scikit-learn}, XGBoost et la lecture des fichiers \texttt{.ts}. Dans le dépôt, 0\,\% des lignes sont du code tiers recopié~: ces bibliothèques sont seulement importées. La forêt de rotation et la boucle DrCIF ont été réécrites.
 
 \paragraph{Expériences complémentaires.}
 Aimine a comparé trois ensembles de descripteurs de \texttt{tsfresh}, testé plusieurs régresseurs et étudié séparément le gain apporté par le réglage des hyperparamètres. Arthur a étudié l'apport de Catch22 par rapport à sept statistiques simples. Il s'est aussi demandé si DrCIF avait toujours besoin de 500 arbres. Peut-on estimer, à partir des 100 premiers, combien d'arbres suffisent pour rester à moins de 1\,\% de l'erreur de la forêt complète~? Nous avons aussi comparé nos résultats aux scores publiés de \href{https://arxiv.org/abs/2608.04174}{TS2TabPFN}, qui combine \texttt{tsfresh} et un modèle de fondation tabulaire.
 
 \paragraph{Utilisation de l'IA.}
-Nous avons surtout utilisé l'IA générative pour paralléliser nos implémentation avec \texttt{joblib}, automatiser les expériences d'ablation, suivre leur avancement et sauvegarder les résultats. Elle a aussi aidé à déboguer le code et à la relecture du rapport.
+Nous avons surtout utilisé l'IA générative pour paralléliser nos implémentations avec \texttt{joblib}, automatiser les expériences d'ablation, suivre leur avancement et sauvegarder les résultats. Elle a aussi aidé à déboguer le code et à la relecture du rapport.
 
 
+\begin{consigne}
 The Introduction section (indicative length : less than 1 page) should detail the scientific context of the article you chose, as well as the task that you want to solve (especially if you apply it on novel data). \textbf{The last paragraph of the introduction must contain the following information}:
 \begin{itemize}
     \item Repartition of work between the two students
@@ -69,22 +79,77 @@ The Introduction section (indicative length : less than 1 page) should detail th
     \item Use of existing experiments or new experiments (e.g. test of the influence of parameter that was not conducted in the original article, application of the method on a novel task/data set etc.)
     \item Improvement on the original method (e.g. new pre/post processing steps, grid search for optimal parameters etc.)
 \end{itemize}
+\end{consigne}
 
 
 
 \section{Method}
 
+\begin{consigne}
 The Method section (indicative length : 1 to 2 pages) should describe the mathematical aspects of the method in a summarized manner. Only the main steps that are useful for understanding should be highlighted. If relevant, some details on implementation can be provided (but only marginally).
+\end{consigne}
+
+\subsection{Protocole}
+On observe des séries $X_i\in\mathbb{R}^{d\times m}$ et une cible $y_i\in\mathbb{R}$. On mesure la RMSE de test,
+\[
+\mathrm{RMSE}=\sqrt{\frac{1}{n_{\mathrm{te}}}\sum_{i\in\mathrm{te}}(\hat y_i-y_i)^2}.
+\]
+La partition~0 est le découpage fourni avec les données. Les partitions~1 à~29 mélangent train et test en gardant les mêmes effectifs. Le benchmark reprend les hyperparamètres de l'article. Les séries brutes ne sont pas normalisées.
+
+\subsection{FreshPRINCE}
+FreshPRINCE calcule d'abord un vecteur de descripteurs pour chaque série, puis entraîne une forêt de rotation sur ces vecteurs. Tous les arbres reçoivent la même entrée. L'extraction n'utilise pas $y$.
+
+\texttt{tsfresh} fournit le jeu \emph{comprehensive}~: 785 descripteurs par canal, donc 1570 pour deux canaux. La sélection de colonnes de \texttt{tsfresh} n'est pas utilisée. Les valeurs manquantes sont remplacées par la médiane du train. Les colonnes constantes sur le train sont retirées. Chaque colonne restante est ramenée par un min-max ajusté sur le train.
+
+Chaque arbre de la forêt voit une rotation différente des mêmes colonnes. La prédiction est la moyenne des 500 arbres.
+
+\begin{enumerate}
+\item Extraire les descripteurs \texttt{tsfresh} de chaque série, canal par canal.
+\item Imputer et normaliser avec les statistiques du train.
+\item Pour chaque arbre $t=1,\ldots,500$~:
+\begin{enumerate}
+\item permuter les colonnes et les grouper par trois~; si le dernier groupe est incomplet, il est complété par un tirage de colonnes~;
+\item tirer la moitié du train, sans remise~;
+\item ajuster une ACP dans chaque groupe, sur ce sous-échantillon~;
+\item projeter tout le train dans ces nouvelles coordonnées~;
+\item entraîner un arbre CART avec le critère d'erreur quadratique.
+\end{enumerate}
+\item Pour une série de test, extraire les mêmes descripteurs, appliquer la même imputation, le même filtre de colonnes et le même min-max, puis moyenner les 500 prédictions.
+\end{enumerate}
+
+\subsection{DrCIF}
+Dans DrCIF, chaque arbre tire ses propres intervalles et ses propres descripteurs. Trois vues sont construites~: le signal brut, ses différences premières, et le module de sa transformée de Fourier. Sur un intervalle, 29 descripteurs sont disponibles~: les 22 de Catch22, plus la moyenne, l'écart-type, la pente, la médiane, l'écart interquartile, le minimum et le maximum.
+
+Pour une vue de longueur $m$ et $d$ canaux, chaque arbre tire
+\[
+k=4+\lfloor\sqrt{dm}/3\rfloor
+\]
+intervalles. Un intervalle a une longueur entre 3 et $m/2$, sur un canal tiré au hasard.
+
+\begin{enumerate}
+\item Construire les trois vues du train et du test.
+\item Pour chaque arbre $t=1,\ldots,500$~:
+\begin{enumerate}
+\item tirer 10 descripteurs parmi les 29, sans remise~;
+\item pour chaque vue, tirer $k$ intervalles~;
+\item calculer ces 10 descripteurs sur chaque intervalle, pour toutes les séries~;
+\item entraîner un arbre CART avec le critère d'erreur absolue, comme dans \texttt{aeon}.
+\end{enumerate}
+\item Moyenner les 500 prédictions.
+\end{enumerate}
+
+\subsection{Implémentation}
+RotF, RandF, Ridge et XGBoost prennent la série aplatie. Fresh-RandF, Fresh-XGBoost et Fresh-Ridge prennent les descripteurs de FreshPRINCE. La forêt de rotation et la boucle DrCIF ont été réécrites. \texttt{tsfresh}, Catch22 d'\texttt{aeon} et les arbres de \texttt{scikit-learn} ont été réutilisés.
 
 \section{Données}
 
-\paragraph{Le corpus.} L'archive TSER utilisé dans le papier regroupe 63 jeux (28 univariés, 35 multivariés, 1 à 24 canaux), longueurs 14 à 7500, 649\,533 séries, aucune normalisation. Neuf jeux à valeurs manquantes sont utilisés interpolés (\texttt{\_nmv}) et deux tronqués (\texttt{\_eq}). L'écart-type de la cible va de 0,013 à $3{,}2\times10^{4}$ : un RMSE brut n'est pas comparable entre jeux et le papier utilise donc des comparaison par rang.
+\paragraph{Le corpus.} L'archive TSER utilisée dans le papier regroupe 63 jeux (28 univariés, 35 multivariés, 1 à 24 canaux), longueurs 14 à 7500, 649\,533 séries, aucune normalisation. Neuf jeux à valeurs manquantes sont utilisés interpolés (\texttt{\_nmv}) et deux tronqués (\texttt{\_eq}). L'écart-type de la cible va de 0,013 à $3{,}2\times10^{4}$ : un RMSE brut n'est pas comparable entre jeux et le papier utilise donc des comparaisons par rang.
 
 \paragraph{Stationnarité et autocorrélation.} Pour chaque série, nous estimons l'autocorrélation normalisée $\gamma'(m)=\gamma(m)/\gamma(0)$ et la part de variance expliquée par une droite, $R^2_{\mathrm{lin}}$ (detrending, séance 4). Repères : bruit blanc ($\gamma'(1)\simeq0$, $R^2_{\mathrm{lin}}\simeq0{,}02$), marche aléatoire ($\gamma'(1)\simeq0{,}8$, $R^2_{\mathrm{lin}}\simeq0{,}45$). La figure~\ref{fig:data}(a) montre que 57 jeux sur 63 ont une médiane de $\gamma'(1)$ supérieure à 0,5, mais la tendance sépare mieux : 20 jeux dépassent $R^2_{\mathrm{lin}}>0{,}25$ et 19 restent sous 0,05. Le périodogramme moyen (par série détendancée, Hann, pas de Welch, séries courtes et beaucoup d'échantillons pour moyenner) reste dominé par les basses fréquences (23 à 35\,\% dans le bin de période $L$) sans pic périodique, et les autocorrélations de la figure~\ref{fig:data}(c) décroissent sans rebond : pas de saisonnalité, mais une dérive lente. Cette structure motive la comparaison : FreshPRINCE résume la fenêtre principalement par des statistiques globales, DrCIF par des statistiques locales sur des intervalles aléatoires (série, différence première, périodogramme) ; l'article place DrCIF légèrement devant, sans différence significative ($p=0{,}44$).
 
-\paragraph{Échelles, points aberrants et interpolation.} Les canaux n'ont pas la même unité : le rapport des écarts-types médians par série va de 6 (\emph{BitcoinSentiment}) à $2{,}9\times10^{6}$ (\emph{CardanoSentiment}), ce qui pénalisent beacoup kNN, Ridge et les CNN. Après detrending, la règle Med-Mad ($\lambda=5$) pointe 0,25 à 0,65\,\% des points des canaux de prix et 1,5 à 7,5\,\% de ceux des volumes : des pics d'activité, non filtrés par l'article. Les versions \texttt{\_nmv} comblent les valeurs manquantes par une rampe linéaire $x_g+k(x_d-x_g)/(m+1)$ : la figure~\ref{fig:data}(d) montre un bloc de 8 points alignés aux décimales non arrondies, impossible pour des mesures à 0,1\,dB. Ces points comptent comme des observations (aucun masque fourni) et créent une pente et une autocorrélation artificielles ; 9 jeux (14\,\% du corpus) sont concernés.
+\paragraph{Échelles, points aberrants et interpolation.} Les canaux n'ont pas la même unité : le rapport des écarts-types médians par série va de 6 (\emph{BitcoinSentiment}) à $2{,}9\times10^{6}$ (\emph{CardanoSentiment}), ce qui pénalise beaucoup kNN, Ridge et les CNN. Après detrending, la règle Med-Mad ($\lambda=5$) pointe 0,25 à 0,65\,\% des points des canaux de prix et 1,5 à 7,5\,\% de ceux des volumes : des pics d'activité, non filtrés par l'article. Les versions \texttt{\_nmv} comblent les valeurs manquantes par une rampe linéaire $x_g+k(x_d-x_g)/(m+1)$ : la figure~\ref{fig:data}(d) montre un bloc de 8 points alignés aux décimales non arrondies, impossible pour des mesures à 0,1\,dB. Ces points comptent comme des observations (aucun masque fourni) et créent une pente et une autocorrélation artificielles ; 9 jeux (14\,\% du corpus) sont concernés.
 
-\paragraph{Cibles et découpage.} Les distributions de cible train et test sont compatibles (Kolmogorov-Smirnov, $p$ de 0,09 à 0,99), cohérent avec un découpage aléatoire 70/30. Surtout, la cible est liée à des statistiques élémentaires : Spearman $+0{,}64$/$+0{,}68$ entre $y$ et le prix moyen pour \emph{BitcoinSentiment}, $-0{,}41$/$-0{,}63$ entre $y$ et l'écart-type du volume pour \emph{DailyOilGasPrices} ; corrélations faibles ou instables pour \emph{Covid3Month} et \emph{CardanoSentiment}. La figure~\ref{fig:data}(b) le montre pour Bitcoin : le nuage monte avec le prix moyen et test et entraînement se superposent, avec une forte dispersion ; une régression sur ce seul nombre donne $R^2=0{,}26$ et un RMSE de test de 0,235, contre 0,196 pour DrCIF.
+\paragraph{Cibles et découpage.} Les distributions de cible train et test sont compatibles (Kolmogorov-Smirnov, $p$ de 0,09 à 0,99), cohérent avec un découpage aléatoire 70/30. Surtout, la cible est liée à des statistiques élémentaires : Spearman $+0{,}64$/$+0{,}68$ entre $y$ et le prix moyen pour \emph{BitcoinSentiment}, $-0{,}41$/$-0{,}63$ entre $y$ et l'écart-type du volume pour \emph{DailyOilGasPrices} ; corrélations faibles ou instables pour \emph{Covid3Month} et \emph{CardanoSentiment}. La figure~\ref{fig:data}(b) le montre pour Bitcoin : le nuage monte avec le prix moyen et test et entraînement se superposent, avec une forte dispersion ; une régression sur ce seul nombre donne $R^2=0{,}26$ et un RMSE de test de 0,235, contre 0,222 pour notre DrCIF sur la même partition.
 
 \begin{table}[H]
 \centering
@@ -112,9 +177,147 @@ Jeu & $n_{\mathrm{tr}}/n_{\mathrm{te}}$ & $L \times d$ & $y$ (moy. $\pm$ é.-t.)
 \end{figure}
 
 \section{Results}
-The Result section (indicative length : 1 to 2 pages) \textbf{should display numerical simulations on real time series} (even if the original article was focused on images). If you re-used some existing implementations, it is expected that this section develops new experiments that were not present in the original article. Results should be discussed not only based on quantative scores but also on qualitative aspects. In particular (especially if your article focuses on black box methods), please provide some feedbacks whether the method was adapted to 
 
+\begin{consigne}
+The Result section (indicative length : 1 to 2 pages) \textbf{should display numerical simulations on real time series} (even if the original article was focused on images). If you re-used some existing implementations, it is expected that this section develops new experiments that were not present in the original article. Results should be discussed not only based on quantative scores but also on qualitative aspects. In particular (especially if your article focuses on black box methods), please provide some feedbacks whether the method was adapted to
+\end{consigne}
 
+\subsection{Benchmark}
+\subsubsection{Benchmark de FreshPRINCE}
+Sur 30 partitions, notre RMSE moyen reste à moins de 1,2\,\% de celui de l'article pour les cinq jeux (tableau~\ref{tab:fp}). L'écart le plus grand est sur \emph{NaturalGasPricesSentiment} ($+1{,}1\,\%$). Un Wilcoxon apparié compare, jeu par jeu, notre RMSE à celle de l'article. Après correction de Holm sur les cinq jeux, seul \emph{NaturalGasPricesSentiment} reste significatif ($p_{\mathrm{Holm}}=0{,}041$)~: notre RMSE y est plus haute sur 21 partitions sur 30. Sur \emph{CardanoSentiment}, 21 partitions sur 30 sont aussi moins bonnes, mais $p_{\mathrm{Holm}}=0{,}27$. Sur \emph{BitcoinSentiment}, 22 partitions sur 30 sont moins bonnes, et $p_{\mathrm{Holm}}=0{,}47$. Sur \emph{DailyOilGasPrices} et \emph{Covid3Month}, $p_{\mathrm{Holm}}=1$.
+
+La figure~\ref{fig:fp} montre le même alignement pour RotF, RandF et Ridge. XGBoost s'écarte davantage, jusqu'à $+5\,\%$ sur \emph{NaturalGasPricesSentiment}. Nous l'avons entraîné avec \texttt{hist}, sur GPU quand il était disponible. L'article ne précise pas ce réglage. Nous n'avons pas mesuré l'effet de \texttt{hist} ni du GPU, donc cet écart XGBoost reste inexpliqué. Ridge sur \emph{Covid3Month} sort du lot~: le fichier publié donne 0,465, contre 0,138 chez nous, avec un écart-type publié de 0,452.
+
+Sur 150 partitions, un Wilcoxon sur l'écart relatif de RMSE sépare FreshPRINCE de RotF ($p_{\mathrm{Holm}}=0{,}009$). Contre RandF, l'écart n'est pas significatif ($p=0{,}21$). Sur \emph{NaturalGasPricesSentiment}, RandF reste devant (0,056 contre 0,060). Sur \emph{BitcoinSentiment}, RandF atteint 0,199, contre 0,201 pour FreshPRINCE.
+
+\begin{table}[H]
+\centering
+\small
+\caption{FreshPRINCE~: RMSE moyen sur 30 partitions, notre réimplémentation contre l'article.}
+\label{tab:fp}
+\begin{tabular}{lccc}
+\toprule
+Jeu & Nous & Article & Écart \\
+\midrule
+\emph{NaturalGasPricesSentiment} & 0,0599 & 0,0592 & $+1{,}1\,\%$ \\
+\emph{CardanoSentiment}          & 0,3028 & 0,3017 & $+0{,}4\,\%$ \\
+\emph{DailyOilGasPrices}         & 1,489  & 1,490  & $-0{,}1\,\%$ \\
+\emph{BitcoinSentiment}          & 0,2014 & 0,2012 & $+0{,}1\,\%$ \\
+\emph{Covid3Month}               & 0,0382 & 0,0383 & $-0{,}1\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{freshprince_vs_papier.png}
+\caption{RMSE moyen sur 30 partitions~: modèles de l'article et notre réimplémentation. Les barres d'erreur sont l'écart-type sur les 30 partitions.}
+\label{fig:fp}
+\end{figure}
+
+\subsubsection{Benchmark de DrCIF}
+Sur la partition officielle, notre DrCIF reste à moins de 4,5\,\% du RMSE publié (tableau~\ref{tab:drcif}). L'écart le plus grand est sur \emph{NaturalGasPricesSentiment} ($+4{,}5\,\%$). Sur \emph{DailyOilGasPrices}, nous obtenons 1,015 contre 1,046. Le tableau porte sur une seule partition. Un écart de cet ordre peut venir des graines et des tirages d'intervalles.
+
+La figure~\ref{fig:drcif}, à gauche, compare sur 30 partitions notre DrCIF à 500 arbres au DrCIF publié et à notre FreshPRINCE. Un écart négatif veut dire que notre DrCIF a une RMSE plus basse. Contre le DrCIF de l'article, les barres restent proches de zéro, sauf sur \emph{DailyOilGasPrices} où notre forêt est meilleure. Contre FreshPRINCE, DrCIF passe devant sur \emph{CardanoSentiment} et \emph{BitcoinSentiment}, et derrière sur \emph{DailyOilGasPrices} et \emph{Covid3Month}. Sur \emph{DailyOilGasPrices}, l'article donne 1,490 pour FreshPRINCE et 1,594 pour DrCIF, en moyenne sur 30 partitions.
+
+\begin{table}[H]
+\centering
+\small
+\caption{DrCIF sur la partition officielle~: RMSE de l'article et de notre réimplémentation.}
+\label{tab:drcif}
+\begin{tabular}{lccc}
+\toprule
+Jeu & Article & Nous & Écart \\
+\midrule
+\emph{NaturalGasPricesSentiment} & 0,0535 & 0,0558 & $+4{,}5\,\%$ \\
+\emph{CardanoSentiment}          & 0,3134 & 0,3112 & $-0{,}7\,\%$ \\
+\emph{DailyOilGasPrices}         & 1,046  & 1,015  & $-3{,}0\,\%$ \\
+\emph{BitcoinSentiment}          & 0,2198 & 0,2221 & $+1{,}0\,\%$ \\
+\emph{Covid3Month}               & 0,0430 & 0,0432 & $+0{,}5\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{drcif_comparison.png}
+\caption{À gauche~: écart relatif de RMSE entre notre DrCIF à 500 arbres et deux références, sur 30 partitions. Un écart négatif favorise notre modèle. À droite~: écart de RMSE selon le nombre d'arbres, par rapport à la forêt de 500 arbres.}
+\label{fig:drcif}
+\end{figure}
+
+\subsection{Extensions}
+Un seul élément change à la fois.
+
+\subsubsection{Descripteurs}
+Le jeu \emph{efficient} (779 ou 1558 colonnes) donne presque la même RMSE que \emph{comprehensive}, pour un temps comparable. Le jeu \emph{minimal} est 19 à 32 fois plus rapide. Il aide \emph{DailyOilGasPrices} en moyenne sur 30 partitions ($+10\,\%$, $p=2\cdot10^{-6}$), mais la partition officielle se dégrade (1,239 contre 1,129). Il dégrade \emph{Covid3Month} ($-19\,\%$, $p=2\cdot10^{-9}$), \emph{CardanoSentiment} ($-4{,}2\,\%$) et \emph{BitcoinSentiment} ($-3{,}6\,\%$). Sur \emph{NaturalGasPricesSentiment}, les trois jeux se valent (figure~\ref{fig:abl}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{ablation_tsfresh.png}
+\caption{Ablation des jeux de descripteurs \texttt{tsfresh} sur 30 partitions. Le gain positif indique une baisse de RMSE par rapport au jeu complet.}
+\label{fig:abl}
+\end{figure}
+
+\subsubsection{Régresseurs}
+La figure~\ref{fig:reg} compare, pour chaque famille, le modèle sur la série brute et le même modèle sur les descripteurs \texttt{tsfresh}. Les barres donnent la RMSE médiane. Sur \emph{Covid3Month}, les descripteurs baissent cette médiane pour RotF, RandF, XGBoost et Ridge. Fresh-Ridge a pourtant une RMSE moyenne de 13,4, avec dix partitions hors norme, alors que sa médiane reste à 0,044. Sur \emph{DailyOilGasPrices}, en RMSE moyen, FreshPRINCE passe de 1,562 à 1,489 par rapport à RotF, et Fresh-Ridge de 2,371 à 1,877. Fresh-XGBoost est moins bon que XGBoost (1,891 contre 1,788). Sur \emph{NaturalGasPricesSentiment}, les descripteurs n'améliorent aucun des quatre modèles en RMSE moyen. Le tableau~\ref{tab:ridge} sépare moyenne, médiane et partitions hors norme pour Fresh-Ridge. Sur \emph{NaturalGasPricesSentiment}, la moyenne monte à 0,214 alors que la médiane reste à 0,091, avec 4 partitions hors norme.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{ablation_tsfresh_modeles.png}
+\caption{RMSE médian sur 30 partitions~: série brute contre descripteurs \texttt{tsfresh}, pour RotF, RandF, XGBoost et Ridge. Un tirage est marqué instable si sa RMSE dépasse deux fois la médiane.}
+\label{fig:reg}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Fresh-Ridge sur 30 partitions~: RMSE moyen, RMSE médian et nombre de partitions hors norme.}
+\label{tab:ridge}
+\begin{tabular}{lccc}
+\toprule
+Jeu & Moyenne & Médiane & Hors norme \\
+\midrule
+\emph{NaturalGasPricesSentiment} & 0,214 & 0,091 & 4 \\
+\emph{CardanoSentiment}          & 0,291 & 0,291 & 0 \\
+\emph{DailyOilGasPrices}         & 1,877 & 1,860 & 0 \\
+\emph{BitcoinSentiment}          & 0,208 & 0,208 & 0 \\
+\emph{Covid3Month}               & 13,39 & 0,044 & 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Hyperparamètres}
+Une recherche Optuna imbriquée, 20 essais par partition, sur 10 partitions, règle le jeu de descripteurs, la taille des groupes, la proportion retirée, la profondeur et le nombre minimal d'exemples par feuille. Cette expérience porte sur 10 partitions, pas sur les 30 du benchmark. Elle améliore surtout \emph{DailyOilGasPrices} ($+9{,}5\,\%$, $p=0{,}010$) et un peu \emph{CardanoSentiment} ($+1{,}7\,\%$, $p=0{,}004$). Sur les trois autres jeux, le gain n'est pas significatif (figure~\ref{fig:tune}). Sur la partition officielle de \emph{DailyOilGasPrices}, le modèle réglé passe de 1,129 à 1,190.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{tuning_freshprince.png}
+\caption{FreshPRINCE par défaut contre version réglée, sur 10 partitions. Le gain positif indique une baisse de RMSE.}
+\label{fig:tune}
+\end{figure}
+
+\subsubsection{Arbres}
+La figure~\ref{fig:drcif}, à droite, suit la RMSE quand on ne garde que les premiers arbres de la même forêt. Dès 100 arbres, l'écart moyen avec la forêt de 500 arbres reste sous 1\,\% sur les cinq jeux.
+
+\subsection{Discussion}
+Les cinq jeux ont des séries courtes, de longueur 20 à 84, et une dérive lente. Les descripteurs calculés sans la cible retrouvent les scores publiés de FreshPRINCE. Sur la partition officielle, DrCIF reste à moins de 4,5\,\% du RMSE publié. Sur \emph{BitcoinSentiment}, le prix moyen de la fenêtre est lié à la cible (Spearman $+0{,}64$ et $+0{,}68$), et RandF atteint 0,199 contre 0,201 pour FreshPRINCE. Sur \emph{Covid3Month}, les corrélations avec les statistiques simples sont faibles, et le jeu \emph{minimal} fait monter la RMSE de 19\,\%. Sur ces cinq jeux, FreshPRINCE retrouve l'article. Le gain des descripteurs dépend du jeu~: il apparaît sur \emph{Covid3Month} et \emph{DailyOilGasPrices} pour RotF, et il disparaît sur \emph{NaturalGasPricesSentiment}.
+
+\begin{thebibliography}{9}
+\bibitem{tan2021}
+C.~W. Tan, C.~Bergmeir, F.~Petitjean et G.~I. Webb.
+\newblock Time series extrinsic regression: predicting numeric values from time series data.
+\newblock \emph{Data Mining and Knowledge Discovery}, 35:1032--1060, 2021.
+
+\bibitem{guijo2024}
+D.~Guijo-Rubio, M.~Middlehurst, G.~Arcencio, D.~F. Silva et A.~Bagnall.
+\newblock Unsupervised feature based algorithms for time series extrinsic regression.
+\newblock \emph{Data Mining and Knowledge Discovery}, 38:2141--2185, 2024.
+
+\bibitem{ts2tabpfn2026}
+G.~da Costa Merlin et D.~F. Silva.
+\newblock TS2TabPFN: Time series classification and extrinsic regression through feature extraction and a tabular foundation model.
+\newblock arXiv:2608.04174, 2026.
+\end{thebibliography}
 
 \end{document}
 

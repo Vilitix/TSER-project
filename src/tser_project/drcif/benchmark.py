@@ -42,6 +42,8 @@ def references():
 
 def load_data(name):
     folder = ROOT / "data/TSER" / name
+    if not folder.is_dir():
+        folder = ROOT / "data" / name
     x, y = load_from_ts_file(folder / f"{name}_TRAIN.ts")
     xt, yt = load_from_ts_file(folder / f"{name}_TEST.ts")
     # These three transforms are per case, independent of targets and split.
@@ -115,25 +117,32 @@ def plot(out):
         ax.axhline(0, color="0.5", lw=1)
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=.2)
+    labels = {
+        "NaturalGasPricesSentiment": "NaturalGas\nSentiment",
+        "CardanoSentiment": "Cardano",
+        "DailyOilGasPrices": "DailyOil",
+        "BitcoinSentiment": "Bitcoin",
+        "Covid3Month": "Covid",
+    }
     for column, label, color, offset in [
-        ("Paper_DrCIF", "Paper DrCIF", "#15658f", -.18),
-        ("FreshPRINCE", "Aimine’s FreshPRINCE", "#cb6237", .18),
+        ("Paper_DrCIF", "DrCIF de l'article", "#15658f", -.18),
+        ("FreshPRINCE", "Notre FreshPRINCE", "#cb6237", .18),
     ]:
         gap = 100 * (base.Mean / base[column] - 1)
         comparison.bar(np.arange(len(base)) + offset, gap, .36, label=label, color=color)
-    comparison.set_xticks(range(len(base)), base.index, rotation=25, ha="right")
-    comparison.set_title("Our 500-tree DrCIF vs each reference")
-    comparison.set_ylabel("Mean RMSE gap (%) · negative favors our model")
+    comparison.set_xticks(range(len(base)), [labels[n] for n in base.index])
+    comparison.set_title("Notre DrCIF à 500 arbres contre deux références")
+    comparison.set_ylabel("Écart relatif de RMSE moyen (%)\nun écart négatif favorise notre modèle")
     comparison.legend(frameon=False)
     for name, row in curves.iterrows():
         values = row[[f"RMSE_{k}" for k in SIZES]].to_numpy(dtype=float)
-        convergence.plot(SIZES, 100 * (values / values[-1] - 1), ".-", label=name)
+        convergence.plot(SIZES, 100 * (values / values[-1] - 1), ".-", label=labels[name].replace("\n", " "))
     convergence.set_xscale("log")
     convergence.set_xticks(SIZES, list(map(str, SIZES)))
     convergence.minorticks_off()
-    convergence.set_title("Effect of forest size")
-    convergence.set_xlabel("Trees in the same forest")
-    convergence.set_ylabel("Mean RMSE gap vs 500 trees (%)")
+    convergence.set_title("Effet du nombre d'arbres")
+    convergence.set_xlabel("Arbres de la même forêt")
+    convergence.set_ylabel("Écart de RMSE moyen\ncontre 500 arbres (%)")
     convergence.legend(frameon=False, fontsize=8)
     fig.savefig(out / "comparison.png", dpi=160)
 

@@ -533,40 +533,29 @@ def tracer_ablation_tsfresh(
             all_vals = np.append(all_vals, float(paper_mean))
         ymin, ymax = float(np.min(all_vals)), float(np.max(all_vals))
         span = max(ymax - ymin, 1e-6)
-        ax.set_ylim(ymin - 0.08 * span, ymax + 0.44 * span)
+        ax.set_ylim(ymin - 0.10 * span, ymax + 0.12 * span)
 
         r_min = sub_s.loc["minimal"]
         r_eff = sub_s.loc["efficient"]
         r_cmp = sub_s.loc["comprehensive"]
         txt = (
-            f"minimal : {_fr_gain(float(r_min['gain_pct_vs_comprehensive']))}, "
-            f"{_fr_temps(float(r_min['fit_predict_s_mean']))} "
-            f"({_fr_facteur(float(r_min['speedup_vs_comprehensive']))} plus rapide)\n"
-            f"efficient : {_fr_gain(float(r_eff['gain_pct_vs_comprehensive']))}, "
-            f"{_fr_temps(float(r_eff['fit_predict_s_mean']))} "
-            f"({_fr_facteur(float(r_eff['speedup_vs_comprehensive']))})\n"
-            f"complet : {_fr_temps(float(r_cmp['fit_predict_s_mean']))} (référence)"
+            f"minimal {_fr_gain(float(r_min['gain_pct_vs_comprehensive']))}, "
+            f"{_fr_facteur(float(r_min['speedup_vs_comprehensive']))}  ·  "
+            f"efficient {_fr_gain(float(r_eff['gain_pct_vs_comprehensive']))}  ·  "
+            f"complet {_fr_temps(float(r_cmp['fit_predict_s_mean']))}"
         )
+        ax.set_title(ds, pad=16)
         ax.text(
             0.5,
-            0.97,
+            1.02,
             txt,
             transform=ax.transAxes,
             ha="center",
-            va="top",
-            fontsize=7.9,
-            linespacing=1.35,
+            va="bottom",
+            fontsize=7.4,
             color=COLORS["dark"],
-            bbox={
-                "boxstyle": "round,pad=0.30",
-                "facecolor": "#f7f9fb",
-                "edgecolor": "#d5dde5",
-                "alpha": 0.96,
-            },
-            zorder=5,
+            clip_on=False,
         )
-
-        ax.set_title(ds, pad=8)
         ax.set_ylabel("RMSE (30 rééchantillonnages)")
         ax.yaxis.set_major_formatter(_formatter_fr())
         _style_axe(ax, grid_axis="y")
