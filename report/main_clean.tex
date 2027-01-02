@@ -1,0 +1,282 @@
+\documentclass[11pt]{article}
+\usepackage{theme}
+\usepackage{shortcuts}
+
+% Document parameters
+% Document title
+\title{Mini-Project (ML for Time Series) - MVA 2026/2027}
+\author{
+Arthur Saltel
+\email{arthsaltel@gmail.com} \\ % student 1
+Aimine Meddeb \email{aimine28@gmail.com} % student 2
+}
+
+\begin{document}
+\maketitle
+\section{Introduction and contributions}
+
+Pour ce projet, nous avons étudié l'article \emph{Unsupervised Feature Based Algorithms for Time Series Extrinsic Regression} de Guijo-Rubio et al.~\cite{guijo2024} On étudie la tache de regression extrinsèque sur série temporelle univariée ou multivariée (TSER). Les auteurs reprennent l'étude de Tan et al.~\cite{tan2021} et étendent l'archive de 19 à 63 jeux de données. Ils montrent qu'aucune des méthodes de la première étude ne fait mieux qu'une forêt de rotation (\emph{Rotation Forest}) adaptée à la régression.
+
+Les auteurs proposent alors deux façons d'extraire des descripteurs sans utiliser la cible. FreshPRINCE calcule avec \texttt{tsfresh} des descripteurs sur toute la durée de chaque canal, puis entraîne une forêt de rotation. Avec DrCIF, chaque arbre utilise ses propres descripteurs, calculés sur des intervalles tirés au hasard dans le signal brut, ses différences premières et son spectre.
+Compte tenu du temps de calcul, nous avons retenu cinq jeux de données~: \emph{BitcoinSentiment}, \emph{CardanoSentiment}, \emph{NaturalGasPricesSentiment}, \emph{DailyOilGasPrices} et \emph{Covid3Month}.
+
+\paragraph{Répartition du travail et code réutilisé.}
+Aimine s'est chargé de tout ce qui entourait FreshPRINCE et Arthur de DrCIF. Nous avons chacun commencé par en écrire une version simple. Les deux implémentations utilisent \texttt{aeon} pour lire les données et les arbres de régression de \texttt{scikit-learn} pour construire les forêts. Aimine a réimplémenté la forêt de rotation et utilisé \texttt{tsfresh} pour extraire les descripteurs. Arthur a repris l'extracteur Catch22 d'\texttt{aeon}. Sur \emph{BitcoinSentiment}. Le code réutilisé est \texttt{tsfresh}, Catch22 d'\texttt{aeon}, les arbres de \texttt{scikit-learn}, XGBoost et la lecture des fichiers \texttt{.ts}.
+
+\paragraph{Expériences complémentaires.}
+Aimine a comparé trois ensembles de descripteurs de \texttt{tsfresh}, testé plusieurs régresseurs et étudié séparément le gain apporté par le réglage des hyperparamètres. Arthur a étudié l'apport de Catch22 par rapport à sept statistiques simples. Il s'est aussi demandé si DrCIF avait toujours besoin de 500 arbres. Nous avons aussi comparé nos résultats aux scores publiés de TS2TabPFN~\cite{ts2tabpfn2026}, qui combine \texttt{tsfresh} et un modèle de fondation tabulaire.
+
+\paragraph{Utilisation de l'IA.}
+Nous avons utilisé l'IA générative pour paralléliser nos implémentations avec \texttt{joblib}, automatiser les expériences d'ablation, suivre leur avancement et sauvegarder les résultats. Elle a aussi aidé à déboguer le code et à la relecture du rapport.
+\section{Method}
+\subsection{Protocole}
+On observe des séries $X_i\in\mathbb{R}^{d\times m}$ et une cible $y_i\in\mathbb{R}$. On mesure la RMSE de test,
+\[
+\mathrm{RMSE}=\sqrt{\frac{1}{n_{\mathrm{te}}}\sum_{i\in\mathrm{te}}(\hat y_i-y_i)^2}.
+\]
+La partition~0 est le découpage fourni avec les données. Les partitions~1 à~29 mélangent train et test en gardant les mêmes effectifs.
+
+\subsection{FreshPRINCE}
+FreshPRINCE calcule d'abord un vecteur de descripteurs pour chaque série, puis entraîne une forêt de rotation sur ces vecteurs. Tous les arbres reçoivent la même entrée. L'extraction n'utilise pas $y$.
+
+\texttt{tsfresh} fournit le jeu \emph{comprehensive}~: 785 descripteurs par canal, donc 1570 pour deux canaux. La sélection de colonnes de \texttt{tsfresh} n'est pas utilisée. Les valeurs manquantes sont remplacées par la médiane du train. Les colonnes constantes sur le train sont retirées. Chaque colonne restante est ramenée par un min-max ajusté sur le train.
+
+Chaque arbre de la forêt voit une rotation différente des mêmes colonnes. La prédiction est la moyenne des 500 arbres.
+
+\begin{enumerate}
+\item Extraire les descripteurs \texttt{tsfresh} de chaque série, canal par canal.
+\item Imputer et normaliser avec les statistiques du train.
+\item Pour chaque arbre $t=1,\ldots,500$~:
+\begin{enumerate}
+\item permuter les colonnes et les grouper par trois~; si le dernier groupe est incomplet, il est complété par un tirage de colonnes~;
+\item tirer la moitié du train, sans remise~;
+\item ajuster une ACP dans chaque groupe, sur ce sous-échantillon~;
+\item projeter tout le train dans ces nouvelles coordonnées~;
+\item entraîner un arbre CART avec le critère d'erreur quadratique.
+\end{enumerate}
+\item Pour une série de test, extraire les mêmes descripteurs, appliquer la même imputation, le même filtre de colonnes et le même min-max, puis moyenner les 500 prédictions.
+\end{enumerate}
+
+\subsection{DrCIF}
+Dans DrCIF, chaque arbre tire ses propres intervalles et ses propres descripteurs. Trois vues sont construites~: le signal brut, ses différences premières, et le module de sa transformée de Fourier. Sur un intervalle, 29 descripteurs sont disponibles~: les 22 de Catch22, plus la moyenne, l'écart-type, la pente, la médiane, l'écart interquartile, le minimum et le maximum.
+
+Pour une vue de longueur $m$ et $d$ canaux, chaque arbre tire
+\[
+k=4+\lfloor\sqrt{dm}/3\rfloor
+\]
+intervalles. Un intervalle a une longueur entre 3 et $m/2$, sur un canal tiré au hasard.
+
+\begin{enumerate}
+\item Construire les trois vues du train et du test.
+\item Pour chaque arbre $t=1,\ldots,500$~:
+\begin{enumerate}
+\item tirer 10 descripteurs parmi les 29, sans remise~;
+\item pour chaque vue, tirer $k$ intervalles~;
+\item calculer ces 10 descripteurs sur chaque intervalle, pour toutes les séries~;
+\item entraîner un arbre CART avec le critère d'erreur absolue, comme dans \texttt{aeon}.
+\end{enumerate}
+\item Moyenner les 500 prédictions.
+\end{enumerate}
+
+\subsection{Implémentation}
+RotF, RandF, Ridge et XGBoost prennent la série aplatie. Fresh-RandF, Fresh-XGBoost et Fresh-Ridge prennent les descripteurs de FreshPRINCE. La forêt de rotation et la boucle DrCIF ont été réécrites. \texttt{tsfresh}, Catch22 d'\texttt{aeon} et les arbres de \texttt{scikit-learn} ont été réutilisés.
+
+\section{Données}
+
+\paragraph{Le corpus.} L'archive TSER regroupe 63 jeux (28 univariés, 35 multivariés), sans normalisation. Neuf jeux à valeurs manquantes sont livrés interpolés (\texttt{\_nmv}) et deux tronqués (\texttt{\_eq}). L'écart-type de la cible va de 0,013 à $3{,}2\times10^{4}$ : un RMSE brut n'est pas comparable entre jeux, d'où des comparaisons par rang.
+
+\paragraph{Stationnarité et autocorrélation.} Pour chaque série, nous estimons l'autocorrélation normalisée $\gamma'(m)=\gamma(m)/\gamma(0)$ et la part de variance expliquée par une droite, $R^2_{\mathrm{lin}}$ (detrending, séance 4). Repères : bruit blanc ($\gamma'(1)\simeq0$, $R^2_{\mathrm{lin}}\simeq0{,}02$), marche aléatoire ($\gamma'(1)\simeq0{,}8$, $R^2_{\mathrm{lin}}\simeq0{,}45$). La figure~\ref{fig:data}(a) montre que 57 jeux sur 63 ont une médiane de $\gamma'(1)$ supérieure à 0,5, mais la tendance sépare mieux : 20 jeux dépassent $R^2_{\mathrm{lin}}>0{,}25$ et 19 restent sous 0,05. Le périodogramme moyen (par série détendancée, Hann, pas de Welch, séries courtes et beaucoup d'échantillons pour moyenner) reste dominé par les basses fréquences sans pic périodique, et les autocorrélations de la figure~\ref{fig:data}(b) décroissent sans rebond : pas de saisonnalité, mais une dérive lente. Cette structure motive la comparaison : FreshPRINCE résume la fenêtre principalement par des statistiques globales, DrCIF par des statistiques locales sur des intervalles aléatoires (série, différence première, périodogramme) ; l'article place DrCIF légèrement devant, sans différence significative ($p=0{,}44$).
+
+\paragraph{Cibles et découpage.} Les distributions de cible train et test sont compatibles (Kolmogorov-Smirnov, $p$ de 0,09 à 0,99), cohérent avec un découpage aléatoire 70/30. Surtout, la cible est liée à des statistiques élémentaires : Spearman $+0{,}64$/$+0{,}68$ entre $y$ et le prix moyen pour \emph{BitcoinSentiment}, $-0{,}41$/$-0{,}63$ entre $y$ et l'écart-type du volume pour \emph{DailyOilGasPrices} ; corrélations faibles ou instables pour \emph{Covid3Month} et \emph{CardanoSentiment}. Pour \emph{BitcoinSentiment}, une régression sur le seul prix moyen donne $R^2=0{,}26$ et un RMSE de test de 0,235, contre 0,222 pour notre DrCIF sur la même partition.
+
+\section{Results}
+\subsection{Benchmark}
+\subsubsection{Benchmark de FreshPRINCE}
+Sur 30 partitions, notre RMSE moyen reste à moins de 1,2\,\% de celui de l'article pour les cinq jeux (tableau~\ref{tab:fp}). L'écart le plus grand est sur \emph{NaturalGasPricesSentiment} ($+1{,}1\,\%$). Un Wilcoxon apparié compare, jeu par jeu, notre RMSE à celle de l'article. Après correction de Holm sur les cinq jeux, seul \emph{NaturalGasPricesSentiment} reste significatif ($p_{\mathrm{Holm}}=0{,}041$)~: notre RMSE y est plus haute sur 21 partitions sur 30. Sur \emph{CardanoSentiment}, 21 partitions sur 30 sont aussi moins bonnes, mais $p_{\mathrm{Holm}}=0{,}27$. Sur \emph{BitcoinSentiment}, 22 partitions sur 30 sont moins bonnes, et $p_{\mathrm{Holm}}=0{,}47$. Sur \emph{DailyOilGasPrices} et \emph{Covid3Month}, $p_{\mathrm{Holm}}=1$.
+
+La figure~\ref{fig:fp} montre le même alignement pour RotF, RandF et Ridge. XGBoost s'écarte davantage, jusqu'à $+5\,\%$ sur \emph{NaturalGasPricesSentiment}, et Ridge sur \emph{Covid3Month} sort du lot (0,465 dans le fichier publié contre 0,138 chez nous).
+
+Sur 150 partitions, un Wilcoxon sur l'écart relatif de RMSE sépare FreshPRINCE de RotF ($p_{\mathrm{Holm}}=0{,}009$). Contre RandF, l'écart n'est pas significatif ($p=0{,}21$). Sur \emph{NaturalGasPricesSentiment}, RandF reste devant (0,056 contre 0,060) et atteint 0,199 contre 0,201 sur \emph{BitcoinSentiment}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{FreshPRINCE~: RMSE moyen sur 30 partitions, notre réimplémentation contre l'article.}
+\label{tab:fp}
+\begin{tabular}{lccc}
+\toprule
+Jeu & Nous & Article & Écart \\
+\midrule
+\emph{NaturalGasPricesSentiment} & 0,0599 & 0,0592 & $+1{,}1\,\%$ \\
+\emph{CardanoSentiment}          & 0,3028 & 0,3017 & $+0{,}4\,\%$ \\
+\emph{DailyOilGasPrices}         & 1,489  & 1,490  & $-0{,}1\,\%$ \\
+\emph{BitcoinSentiment}          & 0,2014 & 0,2012 & $+0{,}1\,\%$ \\
+\emph{Covid3Month}               & 0,0382 & 0,0383 & $-0{,}1\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Benchmark de DrCIF}
+Sur la partition officielle, notre DrCIF reste à moins de 4,5\,\% du RMSE publié (tableau~\ref{tab:drcif}). L'écart le plus grand est sur \emph{NaturalGasPricesSentiment} ($+4{,}5\,\%$). Sur \emph{DailyOilGasPrices}, nous obtenons 1,015 contre 1,046. Le tableau porte sur une seule partition. Un écart de cet ordre peut venir des graines et des tirages d'intervalles.
+
+La figure~\ref{fig:drcif}, à gauche, compare sur 30 partitions notre DrCIF à 500 arbres au DrCIF publié et à notre FreshPRINCE. Un écart négatif veut dire que notre DrCIF a une RMSE plus basse. Contre le DrCIF de l'article, les barres restent proches de zéro, sauf sur \emph{DailyOilGasPrices} où notre forêt est meilleure. Contre FreshPRINCE, DrCIF passe devant sur \emph{CardanoSentiment} et \emph{BitcoinSentiment}, et derrière sur \emph{DailyOilGasPrices} et \emph{Covid3Month}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{DrCIF sur la partition officielle~: RMSE de l'article et de notre réimplémentation.}
+\label{tab:drcif}
+\begin{tabular}{lccc}
+\toprule
+Jeu & Article & Nous & Écart \\
+\midrule
+\emph{NaturalGasPricesSentiment} & 0,0535 & 0,0558 & $+4{,}5\,\%$ \\
+\emph{CardanoSentiment}          & 0,3134 & 0,3112 & $-0{,}7\,\%$ \\
+\emph{DailyOilGasPrices}         & 1,046  & 1,015  & $-3{,}0\,\%$ \\
+\emph{BitcoinSentiment}          & 0,2198 & 0,2221 & $+1{,}0\,\%$ \\
+\emph{Covid3Month}               & 0,0430 & 0,0432 & $+0{,}5\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+À intervalles identiques, 10 descripteurs tirés parmi les 22 de Catch22 donnent une RMSE moyenne plus faible que les sept statistiques seules sur quatre jeux (tableau~\ref{tab:drcif30}). Sur \emph{DailyOilGasPrices}, les sept statistiques font mieux. TS2TabPFN devance nos deux forêts sur quatre jeux. Sur \emph{Covid3Month}, FreshPRINCE reste devant.
+
+\subsection{Extensions}
+Un seul élément change à la fois.
+
+\subsubsection{Descripteurs}
+Le jeu \emph{efficient} donne presque la même RMSE que \emph{comprehensive}, pour un temps comparable. Le jeu \emph{minimal} est 19 à 32 fois plus rapide. Il aide \emph{DailyOilGasPrices} en moyenne sur 30 partitions ($+10\,\%$, $p=2\cdot10^{-6}$), mais la partition officielle se dégrade (1,239 contre 1,129). Il dégrade \emph{Covid3Month} ($-19\,\%$, $p=2\cdot10^{-9}$), \emph{CardanoSentiment} ($-4{,}2\,\%$) et \emph{BitcoinSentiment} ($-3{,}6\,\%$). Sur \emph{NaturalGasPricesSentiment}, les trois jeux se valent (figure~\ref{fig:abl}).
+
+\subsubsection{Régresseurs}
+La figure~\ref{fig:reg} compare, pour RotF, RandF, XGBoost et Ridge, la série brute et les mêmes modèles sur les descripteurs \texttt{tsfresh} (RMSE médiane). Sur \emph{Covid3Month}, les descripteurs baissent la médiane pour les quatre modèles, mais Fresh-Ridge reste instable (dix partitions hors norme) ; sur \emph{DailyOilGasPrices}, ils améliorent FreshPRINCE et Fresh-Ridge par rapport à RotF, alors qu'ils n'améliorent aucun modèle sur \emph{NaturalGasPricesSentiment}. Le tableau~\ref{tab:ridge} détaille moyenne, médiane et partitions hors norme de Fresh-Ridge.
+
+\subsubsection{Hyperparamètres}
+Une recherche Optuna imbriquée (20 essais par partition, 10 partitions) règle cinq hyperparamètres du modèle. Cette expérience porte sur 10 partitions seulement. Elle améliore surtout \emph{DailyOilGasPrices} ($+9{,}5\,\%$, $p=0{,}010$) et un peu \emph{CardanoSentiment} ($+1{,}7\,\%$, $p=0{,}004$). Sur les trois autres jeux, le gain n'est pas significatif (figure~\ref{fig:tune}). Sur la partition officielle de \emph{DailyOilGasPrices}, le modèle réglé passe de 1,129 à 1,190.
+
+\subsubsection{Arbres}
+La figure~\ref{fig:drcif}, à droite, suit la RMSE quand on ne garde que les premiers arbres de la même forêt. Dès 100 arbres, l'écart moyen avec la forêt de 500 arbres reste sous 1\,\% sur les cinq jeux.
+
+%\subsection{Discussion}
+%Les cinq jeux ont des séries courtes, de longueur 20 à 84, et une dérive lente. Les descripteurs calculés sans la cible retrouvent les scores publiés de FreshPRINCE. Sur la partition officielle, DrCIF reste à moins de 4,5\,\% du RMSE publié. Sur \emph{BitcoinSentiment}, le prix moyen de la fenêtre est lié à la cible (Spearman $+0{,}64$ et $+0{,}68$), et RandF atteint 0,199 contre 0,201 pour FreshPRINCE. Sur \emph{Covid3Month}, les corrélations avec les statistiques simples sont faibles, et le jeu \emph{minimal} fait monter la RMSE de 19\,\%. Sur ces cinq jeux, FreshPRINCE retrouve l'article. Le gain des descripteurs dépend du jeu~: il apparaît sur \emph{Covid3Month} et \emph{DailyOilGasPrices} pour RotF, et il disparaît sur \emph{NaturalGasPricesSentiment}.
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{tan2021}
+C.~W. Tan, C.~Bergmeir, F.~Petitjean et G.~I. Webb.
+\newblock Time series extrinsic regression: predicting numeric values from time series data.
+\newblock \emph{Data Mining and Knowledge Discovery}, 35:1032--1060, 2021.
+
+\bibitem{guijo2024}
+D.~Guijo-Rubio, M.~Middlehurst, G.~Arcencio, D.~F. Silva et A.~Bagnall.
+\newblock Unsupervised feature based algorithms for time series extrinsic regression.
+\newblock \emph{Data Mining and Knowledge Discovery}, 38:2141--2185, 2024.
+
+\bibitem{ts2tabpfn2026}
+G.~da Costa Merlin et D.~F. Silva.
+\newblock TS2TabPFN: Time series classification and extrinsic regression through feature extraction and a tabular foundation model.
+\newblock arXiv:2608.04174, 2026.
+\end{thebibliography}
+
+\appendix
+\section{Figures et tableaux supplémentaires}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Les cinq jeux retenus : effectifs, longueur $L$ et nombre de canaux $d$, cible (moyenne $\pm$ écart-type sur train et test), persistance $\gamma'(1)$ médiane, tendance $R^2_{\mathrm{lin}}$ médiane et $p$-value du test de Kolmogorov-Smirnov entre les cibles d'entraînement et de test. Les diagnostics $\gamma'(1)$ et $R^2_{\mathrm{lin}}$ portent sur le canal de prix (canal 0).}
+\label{tab:focus}
+\begin{tabular}{lcccccc}
+\toprule
+Jeu & $n_{\mathrm{tr}}/n_{\mathrm{te}}$ & $L \times d$ & $y$ (moy. $\pm$ é.-t.) & $\gamma'(1)$ & $R^2_{\mathrm{lin}}$ & $p_{\mathrm{KS}}$ \\
+\midrule
+\emph{BitcoinSentiment}           & 232/100 & $24 \times 2$ & $0{,}23 \pm 0{,}24$    & 0,74 & 0,45 & 0,09 \\
+\emph{CardanoSentiment}           & 74/33   & $24 \times 2$ & $0{,}18 \pm 0{,}28$    & 0,73 & 0,39 & 0,21 \\
+\emph{NaturalGasPricesSentiment}  & 65/28   & $20 \times 1$ & $-0{,}30 \pm 0{,}09$   & 0,66 & 0,34 & 0,37 \\
+\emph{DailyOilGasPrices}          & 133/58  & $30 \times 2$ & $4{,}47 \pm 2{,}17$    & 0,78 & 0,39 & 0,90 \\
+\emph{Covid3Month}                & 140/61  & $84 \times 1$ & $0{,}038 \pm 0{,}042$  & 0,31 & 0,19 & 0,99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.70\linewidth]{data_diagnosis.pdf}
+\caption{Diagnostic des données. (a) Pour chacun des 63 jeux : tendance médiane $R^2_{\mathrm{lin}}$ contre persistance médiane $\gamma'(1)$ (médiane sur les canaux des médianes par série ; barres grises : étendue entre canaux pour les trois jeux retenus multivariés), avec bruit blanc et marche aléatoire simulés comme repères ; les cercles rouges sont les cinq jeux retenus. (b) Autocorrélation moyenne $\gamma'(m)$ du canal de prix des cinq jeux retenus.}
+\label{fig:data}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{RMSE moyenne sur 30 partitions. L'écart compare notre DrCIF à celui de l'article. La dernière colonne reprend les scores publiés de TS2TabPFN~\cite{ts2tabpfn2026}.}
+\label{tab:drcif30}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{DrCIF} & \multicolumn{2}{c}{Variantes de DrCIF} & TS2TabPFN \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}
+Jeu & Nous & Article & Écart & Catch22 seul & Stats7 & Publié \\
+\midrule
+NaturalGas & 0,05994 & 0,05968 & $+0{,}43\,\%$ & 0,05929 & 0,06127 & 0,05552 \\
+Cardano    & 0,29575 & 0,29739 & $-0{,}55\,\%$ & 0,29489 & 0,30044 & 0,29104 \\
+DailyOil   & 1,52293 & 1,59444 & $-4{,}49\,\%$ & 1,61733 & 1,49977 & 1,35353 \\
+Bitcoin    & 0,19620 & 0,19705 & $-0{,}44\,\%$ & 0,19390 & 0,19945 & 0,19405 \\
+Covid      & 0,03985 & 0,03977 & $+0{,}20\,\%$ & 0,03985 & 0,04007 & 0,03929 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{freshprince_vs_papier.png}
+\caption{RMSE moyen sur 30 partitions~: modèles de l'article et notre réimplémentation. Les barres d'erreur sont l'écart-type sur les 30 partitions.}
+\label{fig:fp}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{drcif_comparison.png}
+\caption{À gauche~: écart relatif de RMSE entre notre DrCIF à 500 arbres et deux références, sur 30 partitions. Un écart négatif favorise notre modèle. À droite~: écart de RMSE selon le nombre d'arbres, par rapport à la forêt de 500 arbres.}
+\label{fig:drcif}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{ablation_tsfresh.png}
+\caption{Ablation des jeux de descripteurs \texttt{tsfresh} sur 30 partitions. Le gain positif indique une baisse de RMSE par rapport au jeu complet.}
+\label{fig:abl}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{ablation_tsfresh_modeles.png}
+\caption{RMSE médian sur 30 partitions~: série brute contre descripteurs \texttt{tsfresh}, pour RotF, RandF, XGBoost et Ridge. Un tirage est marqué instable si sa RMSE dépasse deux fois la médiane.}
+\label{fig:reg}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Fresh-Ridge sur 30 partitions~: RMSE moyen, RMSE médian et nombre de partitions hors norme.}
+\label{tab:ridge}
+\begin{tabular}{lccc}
+\toprule
+Jeu & Moyenne & Médiane & Hors norme \\
+\midrule
+\emph{NaturalGasPricesSentiment} & 0,214 & 0,091 & 4 \\
+\emph{CardanoSentiment}          & 0,291 & 0,291 & 0 \\
+\emph{DailyOilGasPrices}         & 1,877 & 1,860 & 0 \\
+\emph{BitcoinSentiment}          & 0,208 & 0,208 & 0 \\
+\emph{Covid3Month}               & 13,39 & 0,044 & 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{tuning_freshprince.png}
+\caption{FreshPRINCE par défaut contre version réglée, sur 10 partitions. Le gain positif indique une baisse de RMSE.}
+\label{fig:tune}
+\end{figure}
+
+\end{document}
+
+

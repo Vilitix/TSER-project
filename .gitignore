@@ -20,6 +20,7 @@ __pycache__/
 /output/drcif_factors/*.tmp
 
 *.csv
+!/output/freshprince/benchmark/rmse_par_resample.csv
 !/output/freshprince/benchmark/comparaison_papier.csv
 !/output/freshprince/benchmark/tests_wilcoxon.csv
 !/output/freshprince/benchmark/synthese_robuste.csv
@@ -27,8 +28,13 @@ __pycache__/
 !/output/freshprince/tuning_hyperparametres/synthese_defaut_vs_tune.csv
 !/output/drcif/summary.csv
 !/output/drcif/convergence.csv
+!/output/drcif/forests.csv
+!/output/drcif/rmse_par_resample.csv
+!/output/drcif/ts2tabpfn.csv
+/notebook_execute.ipynb
 
 /report/main*
 !/report/main.tex
+!/report/main_clean.tex
 /report/consignes_rapport.md
 /agent.md

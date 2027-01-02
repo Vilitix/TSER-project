@@ -198,7 +198,9 @@ class RotationForestRegressor(BaseEstimator, RegressorMixin):
 
 
 def load_xy(name):
-    folder = DATA / name
+    folder = DATA / "TSER" / name
+    if not folder.is_dir():
+        folder = DATA / name
     _, ytr = load_from_ts_file(folder / f"{name}_TRAIN.ts")
     _, yte = load_from_ts_file(folder / f"{name}_TEST.ts")
     y = np.concatenate([np.asarray(ytr, float), np.asarray(yte, float)])

@@ -289,8 +289,8 @@ def make_figure(corpus: list[dict], focus: list[dict], focus_raw: dict):
             "axes.spines.right": False,
         }
     )
-    fig = plt.figure(figsize=(7.0, 4.5))
-    gs = gridspec.GridSpec(2, 2, figure=fig, hspace=0.42, wspace=0.28)
+    fig = plt.figure(figsize=(7.0, 3.2))
+    gs = gridspec.GridSpec(1, 2, figure=fig, wspace=0.28)
 
     # ---- (a) corpus scatter: linear trend R^2 vs lag-1 autocorrelation
     ax = fig.add_subplot(gs[0, 0])
@@ -367,32 +367,8 @@ def make_figure(corpus: list[dict], focus: list[dict], focus_raw: dict):
     ax.set_xlim(-0.03, 0.92)
     ax.set_ylim(-0.08, 1.08)
 
-    # ---- (b) BitcoinSentiment: target vs mean price
+    # ---- (b) mean normalized ACF curves of the 5 focus datasets
     ax = fig.add_subplot(gs[0, 1])
-    btc = focus_raw["BitcoinSentiment"]
-    for split, style, col, lab in [
-        ("TRAIN", "o", "#1f77b4", "train"),
-        ("TEST", "^", "#ff7f0e", "test"),
-    ]:
-        _, X, y = btc[split]
-        mean_price = np.array([r[0].mean() for r in X]) / 1e3
-        ax.scatter(mean_price, y, s=12 if split == "TRAIN" else 18, marker=style, color=col, alpha=0.6, label=lab, edgecolors="none")
-    fr = next(r for r in focus if r["name"] == "BitcoinSentiment")
-    ax.text(
-        0.03,
-        0.97,
-        f"$\\rho_{{train}}={fr['ch0_mean_train']:+.2f}$\n$\\rho_{{test}}={fr['ch0_mean_test']:+.2f}$",
-        transform=ax.transAxes,
-        va="top",
-        fontsize=7.5,
-    )
-    ax.set_xlabel("prix horaire moyen de la fenêtre (k\\$)")
-    ax.set_ylabel("score de sentiment $y$")
-    ax.set_title("(b) BitcoinSentiment : $y$ vs niveau de prix")
-    ax.legend(loc="lower right", frameon=False)
-
-    # ---- (c) mean normalized ACF curves of the 5 focus datasets
-    ax = fig.add_subplot(gs[1, 0])
     colors = plt.cm.tab10(np.linspace(0, 1, 10))
     for i, r in enumerate(focus):
         acf = np.array(r["_acf_mean"])
@@ -401,26 +377,10 @@ def make_figure(corpus: list[dict], focus: list[dict], focus_raw: dict):
     ax.axhline(0, color="0.6", lw=0.6, ls=":")
     ax.set_xlabel("décalage $m$")
     ax.set_ylabel(r"$\gamma'(m)$ moyen")
-    ax.set_title("(c) autocorrélation moyenne")
+    ax.set_title("(b) autocorrélation moyenne")
     ax.legend(frameon=False, ncol=2, handlelength=1.2, columnspacing=0.8)
 
-    # ---- (d) interpolation artifact in AcousticContaminationMadrid_nmv
-    ax = fig.add_subplot(gs[1, 1])
-    ds_ac = load_dataset("AcousticContaminationMadrid_nmv")
-    _, Xac, yac = ds_ac["TRAIN"]
-    x = Xac[0][0]
-    a, b = 295, 345
-    idx = np.arange(a, b)
-    ax.plot(idx, x[a:b], color="#1f77b4", lw=1.0, marker="o", ms=2.2)
-    interp = np.arange(319, 327)
-    ax.plot(interp, x[interp], color="crimson", lw=1.4, marker="o", ms=3.0, label="rampe interpolée")
-    ax.axvspan(318.5, 326.5, color="crimson", alpha=0.10)
-    ax.annotate("8 points interpolés\n(63,978… à 64,522…)", (322.5, 63.5), fontsize=7, color="crimson", ha="left")
-    ax.set_xlabel("indice temporel (jour)")
-    ax.set_ylabel("LAeq (dB)")
-    ax.set_title("(d) AcousticContaminationMadrid (_nmv)")
-
-    fig.subplots_adjust(left=0.075, right=0.985, top=0.94, bottom=0.085)
+    fig.subplots_adjust(left=0.075, right=0.985, top=0.90, bottom=0.19)
     FIG.mkdir(parents=True, exist_ok=True)
     fig.savefig(FIG / "data_diagnosis.pdf")
     fig.savefig(FIG / "data_diagnosis.png", dpi=180)

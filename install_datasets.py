@@ -31,8 +31,9 @@ def main():
         raise SystemExit(f"Incomplete installation. Move {target} aside and retry.")
 
     # The published ZIP uses Deflate64, unsupported by Python zipfile.
-    if not shutil.which("unzip"):
-        raise SystemExit("Install unzip with Deflate64 support and retry.")
+    seven_zip = shutil.which("7z") or shutil.which("7zz")
+    if not seven_zip and not shutil.which("unzip"):
+        raise SystemExit("Add 7-Zip or unzip with Deflate64 support to PATH and retry.")
 
     DATA.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=DATA) as temp:
@@ -51,7 +52,10 @@ def main():
 
         print("Extracting datasets...", flush=True)
         staging = Path(temp) / "TSER"
-        subprocess.run(["unzip", "-q", archive, "-d", staging], check=True)
+        if seven_zip:
+            subprocess.run([seven_zip, "x", archive, f"-o{staging}"], check=True)
+        else:
+            subprocess.run(["unzip", "-q", archive, "-d", staging], check=True)
         if not complete(staging):
             raise SystemExit("Expected 63 TSER datasets with train and test splits.")
         staging.rename(target)
