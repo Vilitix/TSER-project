@@ -117,9 +117,13 @@ Jeu & Nous & Article & Écart \\
 \end{table}
 
 \subsubsection{Benchmark de DrCIF}
-Sur la partition officielle, notre DrCIF reste à moins de 4,5\,\% du RMSE publié (tableau~\ref{tab:drcif}). L'écart le plus grand est sur \emph{NaturalGasPricesSentiment} ($+4{,}5\,\%$). Sur \emph{DailyOilGasPrices}, nous obtenons 1,015 contre 1,046. Le tableau porte sur une seule partition. Un écart de cet ordre peut venir des graines et des tirages d'intervalles.
+Sur la partition officielle, notre DrCIF reste à moins de 4,5\,\% du RMSE publié (tableau~\ref{tab:drcif}). L'écart le plus grand est sur \emph{NaturalGasPricesSentiment} ($+4{,}5\,\%$). Sur \emph{DailyOilGasPrices}, nous obtenons 1,015 contre 1,046. Un écart de cet ordre peut venir des graines et des tirages.
 
-La figure~\ref{fig:drcif}, à gauche, compare sur 30 partitions notre DrCIF à 500 arbres au DrCIF publié et à notre FreshPRINCE. Un écart négatif veut dire que notre DrCIF a une RMSE plus basse. Contre le DrCIF de l'article, les barres restent proches de zéro, sauf sur \emph{DailyOilGasPrices} où notre forêt est meilleure. Contre FreshPRINCE, DrCIF passe devant sur \emph{CardanoSentiment} et \emph{BitcoinSentiment}, et derrière sur \emph{DailyOilGasPrices} et \emph{Covid3Month}.
+La figure~\ref{fig:drcif}, à gauche, montre ces écarts sur 30 partitions : proches de zéro contre l'article (sauf sur \emph{DailyOilGasPrices}, où notre forêt est meilleure) et partagés contre FreshPRINCE.
+
+Un Wilcoxon apparié compare chaque jeu à l'article sur les 30 partitions. Après Holm sur les cinq jeux, seul \emph{DailyOilGasPrices} reste significatif ($p_{\mathrm{Holm}}=1{,}0\cdot10^{-6}$, notre RMSE plus basse sur 27/30) ; sur les quatre autres, $p_{\mathrm{Holm}}\ge0{,}32$. Sur 150 partitions, l'écart relatif médian à l'article vaut $-0{,}6\,\%$ (86/150 meilleures, $p=0{,}003$).
+
+Compare à FreshPRINCE sur les 30 mêmes partitions (Holm sur les huit modèles), DrCIF est meilleur sur \emph{CardanoSentiment} ($p_{\mathrm{Holm}}=0{,}015$, 23/30) et \emph{BitcoinSentiment} ($8{,}1\cdot10^{-5}$, 25/30), moins bon sur \emph{Covid3Month} ($5{,}5\cdot10^{-4}$, 6/30) ; non significatifs sur \emph{DailyOilGasPrices} ($0{,}15$) ni \emph{NaturalGasPricesSentiment} ($0{,}66$). Sur 150 partitions (écart relatif, Holm sur les huit modèles), DrCIF devance RotF ($p_{\mathrm{Holm}}=8{,}2\cdot10^{-4}$), XGBoost, Ridge et les trois variantes Fresh-\emph{*} (tous $p_{\mathrm{Holm}}<10^{-4}$), sans être séparé de RandF ($0{,}068$) ni de FreshPRINCE ($0{,}51$).
 
 \begin{table}[htbp]
 \centering
@@ -154,7 +158,7 @@ La figure~\ref{fig:reg} compare, pour RotF, RandF, XGBoost et Ridge, la série b
 Une recherche Optuna imbriquée (20 essais par partition, 10 partitions) règle cinq hyperparamètres du modèle. Cette expérience porte sur 10 partitions seulement. Elle améliore surtout \emph{DailyOilGasPrices} ($+9{,}5\,\%$, $p=0{,}010$) et un peu \emph{CardanoSentiment} ($+1{,}7\,\%$, $p=0{,}004$). Sur les trois autres jeux, le gain n'est pas significatif (figure~\ref{fig:tune}). Sur la partition officielle de \emph{DailyOilGasPrices}, le modèle réglé passe de 1,129 à 1,190.
 
 \subsubsection{Arbres}
-La figure~\ref{fig:drcif}, à droite, suit la RMSE quand on ne garde que les premiers arbres de la même forêt. Dès 100 arbres, l'écart moyen avec la forêt de 500 arbres reste sous 1\,\% sur les cinq jeux.
+La figure~\ref{fig:drcif}, à droite, montre que dès 100 arbres l'écart moyen avec la forêt de 500 arbres reste sous 1\,\% sur les cinq jeux.
 
 %\subsection{Discussion}
 %Les cinq jeux ont des séries courtes, de longueur 20 à 84, et une dérive lente. Les descripteurs calculés sans la cible retrouvent les scores publiés de FreshPRINCE. Sur la partition officielle, DrCIF reste à moins de 4,5\,\% du RMSE publié. Sur \emph{BitcoinSentiment}, le prix moyen de la fenêtre est lié à la cible (Spearman $+0{,}64$ et $+0{,}68$), et RandF atteint 0,199 contre 0,201 pour FreshPRINCE. Sur \emph{Covid3Month}, les corrélations avec les statistiques simples sont faibles, et le jeu \emph{minimal} fait monter la RMSE de 19\,\%. Sur ces cinq jeux, FreshPRINCE retrouve l'article. Le gain des descripteurs dépend du jeu~: il apparaît sur \emph{Covid3Month} et \emph{DailyOilGasPrices} pour RotF, et il disparaît sur \emph{NaturalGasPricesSentiment}.
